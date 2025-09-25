@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Spin & Win - Rainbow Edition</title>
+
+  <!-- Google font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg1: #13c3c3;
+      --bg2: #7b3ffb;
+      --card-bg: #1f2a33;     /* dark card */
+      --card-inner: rgba(255,255,255,0.04);
+      --muted: rgba(255,255,255,0.35);
+      --accent: linear-gradient(90deg,#ff6ec7,#ffc371);
+      --glass: rgba(255,255,255,0.03);
+      --radius: 22px;
+      --white-80: rgba(255,255,255,0.92);
+    }
+
+    *{box-sizing:border-box;font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    html,body{height:100%;margin:0;background:linear-gradient(135deg,var(--bg1),var(--bg2)); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;}
+    .center-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;}
+
+    /* Card container matching screenshot */
+    .card {
+      width:360px;               /* mobile-friendly width */
+      max-width:95%;
+      background: linear-gradient(180deg, rgba(26,33,39,0.98), rgba(19,24,29,0.98));
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.45), inset 0 -6px 14px rgba(0,0,0,0.25);
+      position: relative;
+      overflow: visible;
+      color: #fff;
+    }
+
+    .card h1{
+      font-size:28px;margin:0 0 6px;font-weight:800;text-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    }
+    .card p.lead{margin:0 0 16px;color:var(--muted);font-size:13px}
+
+    /* wheel region */
+    .wheel-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:10px 0 6px}
+    .wheel-frame{
+      width: 280px;
+      height: 280px;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      display:flex;align-items:center;justify-content:center;
+      box-shadow: 0 10px 30px rgba(2,6,12,0.6);
+      position:relative;
+      padding:18px;
+    }
+
+    /* Pointer (triangle) */
+    .pointer {
+      position:absolute; top: -18px; left:50%; transform:translateX(-50%);
+      width: 0; height:0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-bottom: 26px solid #f2c94c;
+      z-index:30;
+      filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
+    }
+
+    /* Actual wheel circle */
+    .wheel {
+      width: 220px; height:220px; border-radius:50%;
+      border: 8px solid rgba(255,255,255,0.12);
+      position:relative;
+      overflow:hidden;
+      transform: rotate(0deg);
+      transition: transform 5s cubic-bezier(.12,.9,.32,1);
+      background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.02), rgba(0,0,0,0.25));
+      box-shadow: inset 0 -10px 30px rgba(0,0,0,0.35);
+    }
+
+    /* Sectors are created with :before pseudo elements rotated */
+    .sector {
+      position:absolute; width:50%; height:50%;
+      left:50%; top:50%;
+      transform-origin: 0 0;
+      overflow:visible;
+      display:flex; align-items:flex-end; justify-content:flex-end;
+      padding:10px;
+      color:#fff; font-weight:700; font-size:18px;
+      text-shadow: 0 3px 8px rgba(0,0,0,0.6);
+    }
+
+    /* center knob */
+    .center-knob{
+      position:absolute;width:58px;height:58px;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);
+      background: linear-gradient(180deg,#2b343c,#13181b);border:6px solid rgba(255,255,255,0.06);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.6), inset 0 -6px 10px rgba(255,255,255,0.02);
+    }
+
+    /* Spin button */
+    .spin-btn{
+      margin-top:6px;
+      width:86%; height:48px; border-radius:14px; border:none; outline:none;
+      font-weight:800; font-size:16px;
+      background: linear-gradient(90deg,#ff6ec7,#ffc371);
+      color:#fff; cursor:pointer; box-shadow: 0 10px 24px rgba(255,110,199,0.14);
+      transition: transform .16s ease;
+    }
+    .spin-btn:active{ transform:scale(.98) }
+
+    /* GET REWARD style at bottom (mirrors claim sheet) */
+    .claim-bar{position:relative;margin-top:12px; padding:8px; border-radius:14px; background: rgba(0,0,0,0.07); display:flex; align-items:center; justify-content:center;}
+    .claim-bar button { width:92%; padding:12px;border-radius:12px;border:none;background:#7b8390;color:rgba(255,255,255,0.9); font-weight:700; cursor:not-allowed; }
+
+    /* POPUPS */
+    .overlay {
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:9999;
+      background: linear-gradient(rgba(3,6,10,0.6), rgba(3,6,10,0.6));
+      padding:28px;
+    }
+    .modal {
+      width: 360px; max-width:95%; background: linear-gradient(180deg, rgba(28,36,44,0.98), rgba(19,24,29,0.98));
+      padding:20px; border-radius:18px; box-shadow: 0 18px 60px rgba(0,0,0,0.6);
+      color:#fff; text-align:center;
+    }
+    .modal h2{margin:0 0 8px;font-size:22px;font-weight:800}
+    .modal p{margin:0 0 18px;color:var(--muted)}
+
+    .claim-btn-gradient{
+      display:inline-block;padding:12px 28px;border-radius:12px;font-weight:800;
+      background: linear-gradient(90deg,#6b24ff,#ff4ec0); color:#fff; border:none; cursor:pointer;
+      box-shadow: 0 12px 30px rgba(107,36,255,0.12);
+    }
+
+    /* Claim sheet (channels + upi) */
+    .claim-sheet {
+      width: 420px; max-width:95%; max-height:86vh; overflow:auto;
+      background: linear-gradient(180deg, rgba(20,28,34,0.98), rgba(14,18,22,0.98));
+      border-radius:18px; padding:18px; color:#fff;
+    }
+    .claim-sheet h3{margin:0 0 8px;font-size:18px;font-weight:800}
+    .upi-input{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:#fff;margin-bottom:12px;text-align:center}
+
+    .channels-grid{ display:grid; grid-template-columns: repeat(2,1fr); gap:10px; margin-bottom:12px; }
+    .channel-btn{
+      display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.03);cursor:pointer;
+    }
+    .channel-btn.small{padding:10px;font-size:14px}
+    .channel-btn svg{flex:0 0 28px}
+
+    .channel-btn .title{font-weight:700;color:var(--white-80)}
+    .channel-btn .sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+    .channel-btn.checked{
+      background: linear-gradient(90deg,#16a085,#2ecc71);
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: 0 10px 24px rgba(46,204,113,0.08);
+    }
+    .channel-btn.checked .title{color:#052214}
+    .channel-footer{display:flex;gap:10px;align-items:center}
+
+    .get-reward-btn{width:100%;padding:12px;border-radius:12px;border:none;font-weight:800;background:linear-gradient(90deg,#16a085,#2ecc71);color:#052214;cursor:pointer}
+    .get-reward-btn.disabled{opacity:0.45; cursor:not-allowed; background:#567}
+
+    /* small helper */
+    .muted{color:var(--muted);font-size:13px}
+    .centered {display:flex;align-items:center;justify-content:center}
+    @media (max-width:420px){
+      .card{width:92%}
+      .wheel-frame{width:240px;height:240px;padding:12px}
+      .wheel{width:200px;height:200px}
+    }
+  </style>
+</head>
+<body>
+
+  <div class="center-wrap">
+    <div class="card" role="main" aria-label="Spin and Win Card">
+      <h1>Spin & Win</h1>
+      <p class="lead">Try your luck — win guaranteed!</p>
+
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden="true"></div>
+
+        <div class="wheel-frame" aria-hidden="true">
+          <div class="wheel" id="wheel" aria-hidden="true">
+            <!-- We'll generate sectors via JS, but add center knob -->
+            <div class="center-knob" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <button id="spinBtn" class="spin-btn" aria-label="Spin">SPIN</button>
+
+      </div>
+
+      <!-- Bottom claim bar like screenshot -->
+      <div class="claim-bar">
+        <button id="openClaim" title="Claim reward" aria-label="Open claim sheet">GET REWARD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Congratulations modal -->
+  <div class="overlay" id="congratsModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="congratsTitle">
+      <h2 id="congratsTitle">Congratulations!</h2>
+      <p id="congratsText">You've won ₹30!</p>
+      <button id="claimNow" class="claim-btn-gradient" aria-label="Claim now">CLAIM NOW</button>
+    </div>
+  </div>
+
+  <!-- Claim sheet/modal -->
+  <div class="overlay" id="claimOverlay" aria-hidden="true">
+    <div class="claim-sheet" role="dialog" aria-modal="true" aria-labelledby="claimTitle">
+      <h3 id="claimTitle">Claim ₹<span id="claimedAmount">0</span></h3>
+      <p class="muted">Enter UPI ID and join all channels to unlock.</p>
+
+      <input id="upiInput" class="upi-input" placeholder="yourname@upi" inputmode="text" aria-label="UPI ID">
+
+      <div style="height:12px"></div>
+
+      <!-- Channels grid. We'll include your 3 Telegram links and others mock to match screenshot layout -->
+      <div class="channels-grid" id="channelsGrid" aria-live="polite">
+        <!-- Channel buttons inserted by JS -->
+      </div>
+
+      <div class="channel-footer">
+        <div style="flex:1">
+          <button id="getRewardBtn" class="get-reward-btn disabled" disabled>GET REWARD</button>
+        </div>
+      </div>
+
+      <div style="height:8px"></div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
+        <button id="closeClaim" class="centered" style="background:transparent;border:none;color:var(--muted);cursor:pointer">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  Spin & Win - single file app
+  - Sectors array defines prize labels and colors
+  - Wheel rotation picks random deg and calculates prize based on final angle
+  - Congrats modal followed by claim sheet
+  - Channels grid contains the telegram links user provided (3 links) + extra placeholders to mimic screenshot layout
+  - "Get Reward" enabled only when all channels are marked joined and UPI is valid (simple check)
+*/
+
+(function(){
+  // Sectors configuration (clockwise). Match screenshot prizes: ₹50, ₹20, ₹10, ₹70, ₹30, etc
+  const sectors = [
+    { label: '₹50', color: '#f2b13e' },
+    { label: '₹20', color: '#13b17a' },
+    { label: '₹10', color: '#e74c3c' },
+    { label: '₹70', color: '#d98b2b' },
+    { label: '₹30', color: '#2d83f2' },
+    { label: '₹500', color: '#e2488d' },
+    { label: '₹200', color: '#9b59b6' },
+    { label: '₹100', color: '#16a085' }
+  ];
+
+  // Telegram links provided by user
+  const userTelegramLinks = [
+    {title:'Channel 1', url:'https://t.me/+nxUu-w3yNPs1OWY1'},
+    {title:'Channel 2', url:'https://t.me/+xyfHXKLZalsyMmM1'},
+    {title:'Channel 3', url:'https://t.me/+XKaGpUdXU8hkY2U9'}
+  ];
+
+  // Additional placeholder channels to match the grid layout in screenshot (total 8 slots)
+  const extraChannels = [
+    {title:'Channel 4', url:'#'},
+    {title:'FREE UPI CLAIM', url:'#'},
+    {title:'Channel 5', url:'#'},
+    {title:'Channel 6', url:'#'},
+    {title:'Channel 7', url:'#'},
+  ];
+
+  const channelsList = [...userTelegramLinks, ...extraChannels].slice(0,8);
+
+  const wheel = document.getElementById('wheel');
+  const spinBtn = document.getElementById('spinBtn');
+  const congratsModal = document.getElementById('congratsModal');
+  const congratsText = document.getElementById('congratsText');
+  const claimNow = document.getElementById('claimNow');
+  const claimOverlay = document.getElementById('claimOverlay');
+  const openClaim = document.getElementById('openClaim');
+  const closeClaim = document.getElementById('closeClaim');
+  const channelsGrid = document.getElementById('channelsGrid');
+  const getRewardBtn = document.getElementById('getRewardBtn');
+  const upiInput = document.getElementById('upiInput');
+  const claimedAmountEl = document.getElementById('claimedAmount');
+
+  // Build wheel sectors visually (8 sectors)
+  function buildWheel() {
+    const n = sectors.length;
+    const angle = 360 / n;
+    for(let i=0;i<n;i++){
+      const s = document.createElement('div');
+      s.className = 'sector';
+      s.style.transform = `rotate(${i*angle}deg) skewY(-${90-angle}deg)`; // skew trick
+      s.style.background = sectors[i].color;
+      // label container
+      const label = document.createElement('div');
+      label.style.transform = `skewY(${90-angle}deg) rotate(-${i*angle}deg)`; // un-skew text
+      label.style.width = '100%';
+      label.style.textAlign = 'right';
+      label.style.paddingRight = '18px';
+      label.innerHTML = `<span style="display:inline-block;transform: rotate(0deg)">${sectors[i].label}</span>`;
+      s.appendChild(label);
+      wheel.appendChild(s);
+    }
+  }
+
+  buildWheel();
+
+  // Prize calculation from angle
+  function prizeFromAngle(finalDeg) {
+    // wheel rotated finalDeg degrees clockwise; pointer at top (0deg). Convert to 0-360
+    const n = sectors.length;
+    const anglePer = 360 / n;
+    // Pointer at 0deg corresponds to negative rotation on wheel. Compute which sector points to 0deg.
+    let normalized = (360 - (finalDeg % 360)) % 360; // 0..360
+    let index = Math.floor(normalized / anglePer);
+    // ensure index within array
+    index = (index + n) % n;
+    return { index, prize: sectors[index].label };
+  }
+
+  // Spin logic
+  let spinning = false;
+  let lastRotation = 0;
+  spinBtn.addEventListener('click', async function(){
+    if (spinning) return;
+    spinning = true;
+    // randomize between 4 and 7 full rotations + random degrees
+    const baseRot = 360 * (Math.floor(Math.random()*4) + 5); // between 5 and 8 rotations
+    const extra = Math.floor(Math.random() * 360);
+    const rotateTo = baseRot + extra;
+    lastRotation = rotateTo;
+
+    // apply rotation with transition (CSS transition handles ease)
+    wheel.style.transition = 'transform 5s cubic-bezier(.12,.9,.32,1)';
+    wheel.style.transform = `rotate(${rotateTo}deg)`;
+
+    // wait for transition end (or 5s)
+    await new Promise(r => setTimeout(r, 5200));
+
+    const { index, prize } = prizeFromAngle(rotateTo);
+    // show congrats modal
+    congratsText.textContent = `You've won ${prize}!`;
+    claimedAmountEl.textContent = prize.replace(/[^\d]/g,'') || '0';
+    congratsModal.style.display = 'flex';
+    congratsModal.setAttribute('aria-hidden','false');
+    spinning = false;
+  });
+
+  // Claim flow
+  claimNow.addEventListener('click', ()=> {
+    congratsModal.style.display = 'none';
+    congratsModal.setAttribute('aria-hidden','true');
+    openClaimSheet();
+  });
+
+  openClaim.addEventListener('click', openClaimSheet);
+  closeClaim.addEventListener('click', ()=> {
+    claimOverlay.style.display = 'none';
+    claimOverlay.setAttribute('aria-hidden','true');
+  });
+
+  function openClaimSheet(){
+    // Reset channels state etc? We'll preserve toggles so user may re-open.
+    claimOverlay.style.display = 'flex';
+    claimOverlay.setAttribute('aria-hidden','false');
+    checkAllConditions();
+  }
+
+  // Build channels grid
+  let channelStates = []; // {title,url,checked}
+  function buildChannelsGrid(){
+    channelsGrid.innerHTML = '';
+    channelStates = channelsList.map((c, idx) => {
+      const obj = { ...c, checked: false };
+      const btn = document.createElement('div');
+      btn.className = 'channel-btn small';
+      btn.setAttribute('role','button');
+      btn.setAttribute('tabindex',0);
+      btn.innerHTML = `
+        <div style="display:flex;flex-direction:column;flex:1">
+          <div class="title">${c.title}</div>
+          <div class="sub">${c.url.startsWith('https://t.me') ? 'Tap to open & mark joined' : 'Tap to toggle'}</div>
+        </div>
+        <div style="display:flex;align-items:center">
+          <svg class="tick" width="26" height="26" viewBox="0 0 24 24" fill="none" style="opacity:0.9">
+            <circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.18)" stroke-width="1"></circle>
+            <path d="M7.5 12.2l2.9 2.9L16.5 9" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.0"/>
+          </svg>
+        </div>
+      `;
+
+      // click handler: if it's a telegram link open in new tab and mark as joined
+      btn.addEventListener('click', (e)=>{
+        if (c.url && c.url.startsWith('https://t.me')) {
+          // open telegram link in new tab/window
+          window.open(c.url, '_blank');
+          // mark joined after slight delay to simulate user joined
+          setTimeout(()=> toggleChannel(idx, true), 400);
+        } else {
+          toggleChannel(idx);
+        }
+      });
+
+      // keyboard accessible (Enter/Space)
+      btn.addEventListener('keydown', (ev)=>{
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); btn.click(); }
+      });
+
+      channelsGrid.appendChild(btn);
+      return obj;
+    });
+    // After building, refresh UI
+    refreshChannelsUI();
+  }
+
+  function toggleChannel(idx, forceTrue){
+    if (typeof forceTrue === 'boolean') channelStates[idx].checked = forceTrue;
+    else channelStates[idx].checked = !channelStates[idx].checked;
+    refreshChannelsUI();
+    checkAllConditions();
+  }
+
+  function refreshChannelsUI(){
+    const nodes = channelsGrid.querySelectorAll('.channel-btn');
+    nodes.forEach((node, i) => {
+      if (channelStates[i].checked) node.classList.add('checked'); else node.classList.remove('checked');
+      // update tick visibility
+      const path = node.querySelector('path');
+      if(path) path.style.opacity = channelStates[i].checked ? '1' : '0';
+      const circle = node.querySelector('circle');
+      if(circle) circle.style.stroke = channelStates[i].checked ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)';
+      // update sub text
+      const sub = node.querySelector('.sub');
+      if(sub) sub.textContent = channelStates[i].checked ? 'Joined' : (channelStates[i].url.startsWith('https://t.me') ? 'Tap to open & mark joined' : 'Tap to toggle');
+    });
+  }
+
+  // Validate UPI: simple pattern - contains @ and length reasonable
+  function isValidUPI(upi){
+    if(!upi) return false;
+    upi = upi.trim();
+    if(upi.length < 5) return false;
+    return upi.includes('@');
+  }
+
+  // Check conditions to enable GET REWARD
+  function checkAllConditions(){
+    const allJoined = channelStates.length > 0 && channelStates.every(c=>c.checked);
+    const upiValid = isValidUPI(upiInput.value);
+    if(allJoined && upiValid){
+      getRewardBtn.classList.remove('disabled');
+      getRewardBtn.disabled = false;
+      getRewardBtn.style.cursor = 'pointer';
+    } else {
+      getRewardBtn.classList.add('disabled');
+      getRewardBtn.disabled = true;
+      getRewardBtn.style.cursor = 'not-allowed';
+    }
+  }
+
+  // On UPI input change, re-check
+  upiInput.addEventListener('input', checkAllConditions);
+
+  // Handler for final claim
+  getRewardBtn.addEventListener('click', ()=>{
+    if(getRewardBtn.disabled) return;
+    // Fake "claim" logic: show success toast/modal
+    const amountStr = claimedAmountEl.textContent || '0';
+    alert(`Claim successful!\nAmount ${amountStr} will be sent to ${upiInput.value} in 24-72 hours (simulated).`);
+    // Reset join states & close sheet
+    channelStates.forEach(c=> c.checked = false);
+    refreshChannelsUI();
+    claimOverlay.style.display = 'none';
+    claimOverlay.setAttribute('aria-hidden','true');
+  });
+
+  // Build channels and initialize
+  buildChannelsGrid();
+
+  // Accessibility: allow closing overlays by clicking outside (overlay background)
+  document.querySelectorAll('.overlay').forEach(ov => {
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) {
+        ov.style.display = 'none';
+        ov.setAttribute('aria-hidden','true');
+      }
+    });
+  });
+
+  // Also allow Escape to close open modals
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape'){
+      document.querySelectorAll('.overlay').forEach(o => { o.style.display='none'; o.setAttrib
